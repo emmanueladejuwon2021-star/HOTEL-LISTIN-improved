@@ -319,3 +319,132 @@ export const cancelMaintenanceTicket = async (
 
   return result.rowsAffected > 0;
 };
+
+/**
+ * Priority rank SQL expression so EMERGENCY tickets surface first in the artisan queue.
+ */
+const PRIORITY_ORDER_SQL = `
+  CASE priority
+    WHEN 'EMERGENCY' THEN 1
+    WHEN 'HIGH' THEN 2
+    WHEN 'MEDIUM' THEN 3
+    ELSE 4
+  END
+`;
+
+/**
+ * Maps a raw libSQL row to a typed MaintenanceTicket entity.
+ */
+const mapRowToTicket = (row: Record<string, unknown>): MaintenanceTicket => ({
+  id: String(row.id),
+  studentId: String(row.student_id),
+  hostelId: String(row.hostel_id),
+  roomNumber: String(row.room_number),
+  category: row.category as MaintenanceTicket['category'],
+  priority: row.priority as MaintenancePriority,
+  description: String(row.description),
+  photoBeforeUrl: String(row.photo_before_url),
+  photoAfterUrl: row.photo_after_url ? String(row.photo_after_url) : undefined,
+  status: row.status as MaintenanceStatus,
+  targetSla: String(row.target_sla),
+  assignedArtisanId: row.assigned_artisan_id ? String(row.assigned_artisan_id) : undefined,
+  studentFeedback: row.student_feedback ? String(row.student_feedback) : undefined,
+  rating: row.rating !== null && row.rating !== undefined ? Number(row.rating) : undefined,
+  confirmedAt: row.confirmed_at ? String(row.confirmed_at) : undefined,
+  createdAt: String(row.created_at),
+  resolvedAt: row.resolved_at ? String(row.resolved_at) : undefined,
+});
+
+/**
+ * Fetches the artisan repair work queue ordered by urgency (EMERGENCY -> LOW) and newest first.
+ * Optionally filters by status ('ALL' returns all non-cancelled tickets).
+ */
+export const getArtisanQueue = async (
+  status: 'ALL' | 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' = 'ALL'
+): Promise<MaintenanceTicket[]> => {
+  await initMaintenanceTables();
+
+  const whereClause =
+    status === 'ALL'
+      ? `WHERE status IN ('OPEN', 'ASSIGNED', 'IN_PROGRESS', 'RESOLVED')`
+      : status === 'OPEN'
+        ? `WHERE status IN ('OPEN', 'ASSIGNED')`
+        : `WHERE status = ?`;
+
+  const args = status === 'ALL' || status === 'OPEN' ? [] : [status];
+
+  const result = await client.execute({
+    sql: `
+      SELECT id, student_id, hostel_id, room_number, category, priority,
+             description, photo_before_url, photo_after_url, status, target_sla,
+             assigned_artisan_id, student_feedback, rating, confirmed_at, created_at, resolved_at
+      FROM maintenance_tickets
+      ${whereClause}
+      ORDER BY ${PRIORITY_ORDER_SQL} ASC, created_at DESC;
+    `,
+    args,
+  });
+
+  return result.rows.map((row) => mapRowToTicket(row as unknown as Record<string, unknown>));
+};
+
+/**
+ * Transitions an OPEN or ASSIGNED maintenance ticket to IN_PROGRESS and assigns the artisan atomically.
+ */
+export const startMaintenanceTicket = async (
+  ticketId: string,
+  artisanId: string
+): Promise<boolean> => {
+  await initMaintenanceTables();
+
+  if (!artisanId || artisanId.trim().length === 0) {
+    throw new Error('Artisan ID is required to start a repair job.');
+  }
+
+  const result = await client.execute({
+    sql: `
+      UPDATE maintenance_tickets
+      SET status = 'IN_PROGRESS',
+          assigned_artisan_id = ?
+      WHERE id = ? AND status IN ('OPEN', 'ASSIGNED');
+    `,
+    args: [artisanId.trim(), ticketId],
+  });
+
+  return result.rowsAffected > 0;
+};
+
+/**
+ * Marks an IN_PROGRESS (or OPEN/ASSIGNED) maintenance ticket as RESOLVED with a proof-of-fix photo URL.
+ */
+export const resolveMaintenanceTicket = async (
+  ticketId: string,
+  artisanId: string,
+  photoAfterUrl: string
+): Promise<boolean> => {
+  await initMaintenanceTables();
+
+  if (!artisanId || artisanId.trim().length === 0) {
+    throw new Error('Artisan ID is required to resolve a repair job.');
+  }
+
+  if (!photoAfterUrl || photoAfterUrl.trim().length === 0) {
+    throw new Error('A proof-of-fix photo URL is required before marking a job resolved.');
+  }
+
+  const resolvedAt = new Date().toISOString();
+
+  const result = await client.execute({
+    sql: `
+      UPDATE maintenance_tickets
+      SET status = 'RESOLVED',
+          assigned_artisan_id = COALESCE(assigned_artisan_id, ?),
+          photo_after_url = ?,
+          resolved_at = ?
+      WHERE id = ? AND status IN ('OPEN', 'ASSIGNED', 'IN_PROGRESS');
+    `,
+    args: [artisanId.trim(), photoAfterUrl.trim(), resolvedAt, ticketId],
+  });
+
+  return result.rowsAffected > 0;
+};

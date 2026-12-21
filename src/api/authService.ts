@@ -39,6 +39,20 @@ export class AuthService {
   }
 
   /**
+   * Compares two strings in constant time to reduce timing side-channel leaks during credential checks.
+   */
+  public static constantTimeEqual(a: string, b: string): boolean {
+    if (a.length !== b.length) {
+      return false;
+    }
+    let mismatch = 0;
+    for (let i = 0; i < a.length; i++) {
+      mismatch |= a.charCodeAt(i) ^ b.charCodeAt(i);
+    }
+    return mismatch === 0;
+  }
+
+  /**
    * Gets or initializes the database client connected to our Turso libSQL edge database.
    * If no connection exists yet, it creates a new one using configuration settings or local fallback.
    *
@@ -60,6 +74,13 @@ export class AuthService {
    */
   public static async initializeSchema(): Promise<void> {
     const client = AuthService.getDbClient();
+
+    // Best-effort SQLite concurrency tuning (ignored on remote HTTP libSQL clients that disallow PRAGMAs)
+    try {
+      await client.execute({ sql: 'PRAGMA busy_timeout = 5000;', args: [] });
+    } catch {
+      // Ignore if unsupported by the active libSQL driver
+    }
 
     // Execute SQL table creation scripts in a batch operation
     await client.batch([
@@ -149,7 +170,7 @@ export class AuthService {
     const expectedHash = AuthService.hashPassword(params.password, storedSalt);
     const storedHash = String(row.password_hash);
 
-    if (expectedHash !== storedHash) {
+    if (!AuthService.constantTimeEqual(expectedHash, storedHash)) {
       throw new Error('Invalid credentials. Password verification failed.');
     }
 

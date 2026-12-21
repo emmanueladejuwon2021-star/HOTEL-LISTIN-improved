@@ -6,6 +6,9 @@ import {
   getTicketDetails,
   confirmTicketResolution,
   cancelMaintenanceTicket,
+  getArtisanQueue,
+  startMaintenanceTicket,
+  resolveMaintenanceTicket,
 } from '../api/maintenanceService';
 import { useMaintenanceStore } from '../store/useMaintenanceStore';
 import { createClient } from '@libsql/client';
@@ -201,5 +204,44 @@ describe('Maintenance Ticket System [MAINTENANCE-04 / UAT-0054]', () => {
         studentFeedback: 'Too high rating',
       })
     ).rejects.toThrow('Please select a star rating between 1 and 5.');
+  });
+
+  test('should support full artisan lifecycle: queue -> start -> resolve with proof photo', async () => {
+    const artisanId = 'art-test-01';
+    const created = await createMaintenanceTicket({
+      studentId,
+      hostelId: 'King Jaja Hall',
+      roomNumber: 'D-108',
+      category: 'ELECTRICAL',
+      description: 'Main wall switch sparks when toggled.',
+      photoBeforeUrl: 'https://example.com/switch-before.jpg',
+    });
+
+    const openQueue = await getArtisanQueue('OPEN');
+    expect(openQueue.some((t) => t.id === created.id)).toBe(true);
+
+    const started = await startMaintenanceTicket(created.id, artisanId);
+    expect(started).toBe(true);
+
+    const inProgress = await getTicketDetails(created.id);
+    expect(inProgress?.status).toBe('IN_PROGRESS');
+    expect(inProgress?.assignedArtisanId).toBe(artisanId);
+
+    // Resolving without proof photo should reject
+    await expect(resolveMaintenanceTicket(created.id, artisanId, '   ')).rejects.toThrow(
+      'A proof-of-fix photo URL is required before marking a job resolved.'
+    );
+
+    const resolved = await resolveMaintenanceTicket(
+      created.id,
+      artisanId,
+      'https://example.com/switch-after.jpg'
+    );
+    expect(resolved).toBe(true);
+
+    const afterResolve = await getTicketDetails(created.id);
+    expect(afterResolve?.status).toBe('RESOLVED');
+    expect(afterResolve?.photoAfterUrl).toBe('https://example.com/switch-after.jpg');
+    expect(afterResolve?.resolvedAt).toBeDefined();
   });
 });
