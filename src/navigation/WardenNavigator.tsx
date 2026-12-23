@@ -9,12 +9,19 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { createNativeStackNavigator, NativeStackScreenProps } from '@react-navigation/native-stack';
 import { WardenStackParamList } from './types';
 import { useAuthStore } from '../store/useAuthStore';
 import { getWardenDashboardMetrics, WardenDashboardMetrics } from '../api/wardenService';
+import { WardenClearanceQueueScreen } from '../screens/WardenClearanceQueueScreen';
+import { ExeatScreen } from '../screens/ExeatScreen';
+import { DisciplinaryFlagsScreen } from '../screens/DisciplinaryFlagsScreen';
+import { NoticeboardBroadcastScreen } from '../screens/NoticeboardBroadcastScreen';
+import { DatabaseSchemaScreen } from '../screens/DatabaseSchemaScreen';
 
 const Stack = createNativeStackNavigator<WardenStackParamList>();
+
+type DashboardProps = NativeStackScreenProps<WardenStackParamList, 'WardenDashboard'>;
 
 const EMPTY_METRICS: WardenDashboardMetrics = {
   totalBeds: 0,
@@ -23,16 +30,19 @@ const EMPTY_METRICS: WardenDashboardMetrics = {
   activeHolds: 0,
   occupancyPercentage: 0,
   pendingClearances: 0,
+  pendingExeatRequests: 0,
+  activeEmergencyAlerts: 0,
   openMaintenanceTickets: 0,
   emergencyMaintenanceTickets: 0,
 };
 
 /**
  * WardenDashboardScreen Component.
- * Executive overview dashboard for Hall Wardens and Student Affairs Division officials.
- * Displays live occupancy, pending clearance packages, and open maintenance alerts from the database.
+ * Executive overview dashboard for Hall Wardens, Student Affairs officials, and System Admins.
+ * Displays live occupancy, pending clearance packages, exeat applications, SOS alerts,
+ * and quick navigation to all governance & database health modules.
  */
-const WardenDashboardScreen: React.FC = () => {
+const WardenDashboardScreen: React.FC<DashboardProps> = ({ navigation }) => {
   const { session, logoutUser } = useAuthStore();
   const [metrics, setMetrics] = useState<WardenDashboardMetrics>(EMPTY_METRICS);
   const [loading, setLoading] = useState<boolean>(true);
@@ -70,16 +80,27 @@ const WardenDashboardScreen: React.FC = () => {
         <View style={styles.headerCard}>
           <Text style={styles.headerTitle}>HALL WARDEN DASHBOARD</Text>
           <Text style={styles.headerSubtitle}>
-            Student Clearance Review, Occupancy Metrics & Facility Governance
+            Student Clearance Review, Exeat Approvals, Occupancy & Facility Governance
           </Text>
           <Text style={styles.headerUser}>
-            Warden: {session?.user.fullName || 'Hall Warden'} ({session?.user.email || 'N/A'})
+            Officer: {session?.user.fullName || 'Hall Warden'} ({session?.user.role || 'WARDEN'})
           </Text>
         </View>
 
         {errorMessage && (
           <View style={styles.errorBanner}>
             <Text style={styles.errorText}>{errorMessage}</Text>
+          </View>
+        )}
+
+        {metrics.activeEmergencyAlerts > 0 && (
+          <View style={styles.sosBanner}>
+            <Text style={styles.sosTitle}>
+              🚨 {metrics.activeEmergencyAlerts} ACTIVE EMERGENCY SOS ALERT(S)
+            </Text>
+            <Text style={styles.sosSubtitle}>
+              Coordinate immediately with the Hostel Porter Station & Campus Security Patrol.
+            </Text>
           </View>
         )}
 
@@ -102,19 +123,36 @@ const WardenDashboardScreen: React.FC = () => {
               </Text>
             </View>
 
-            <View style={styles.metricCard}>
+            <TouchableOpacity
+              style={styles.metricCard}
+              onPress={() => navigation.navigate('ApprovalQueue')}
+            >
               <Text style={styles.metricLabel}>PENDING CLEARANCE SUBMISSIONS</Text>
               <Text style={[styles.metricValue, { color: '#D97706' }]}>
                 {metrics.pendingClearances} {metrics.pendingClearances === 1 ? 'Package' : 'Packages'}
               </Text>
               <Text style={styles.metricDetail}>
-                Awaiting Warden document inspection and certificate hash issuance
+                Tap to inspect student documents and issue clearance certificates →
               </Text>
-            </View>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.metricCard}
+              onPress={() => navigation.navigate('ExeatQueue')}
+            >
+              <Text style={styles.metricLabel}>OVERNIGHT EXEAT REQUESTS</Text>
+              <Text style={[styles.metricValue, { color: '#1D4ED8' }]}>
+                {metrics.pendingExeatRequests}{' '}
+                {metrics.pendingExeatRequests === 1 ? 'Request' : 'Requests'}
+              </Text>
+              <Text style={styles.metricDetail}>
+                Tap to review student overnight leave & emergency exeat applications →
+              </Text>
+            </TouchableOpacity>
 
             <View style={styles.metricCard}>
               <Text style={styles.metricLabel}>OPEN MAINTENANCE TICKETS</Text>
-              <Text style={[styles.metricValue, { color: '#1D4ED8' }]}>
+              <Text style={[styles.metricValue, { color: '#334155' }]}>
                 {metrics.openMaintenanceTickets}{' '}
                 {metrics.openMaintenanceTickets === 1 ? 'Ticket' : 'Tickets'}
               </Text>
@@ -126,6 +164,59 @@ const WardenDashboardScreen: React.FC = () => {
             </View>
           </View>
         )}
+
+        <Text style={styles.sectionHeading}>WARDEN GOVERNANCE & SYSTEM TOOLS</Text>
+        <View style={styles.actionsGrid}>
+          <TouchableOpacity
+            style={[styles.navActionCard, { borderLeftColor: '#D97706' }]}
+            onPress={() => navigation.navigate('ApprovalQueue')}
+          >
+            <Text style={styles.navActionTitle}>📄 Clearance Review Queue</Text>
+            <Text style={styles.navActionDesc}>
+              Verify uploaded medical, passport & code-of-conduct files
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.navActionCard, { borderLeftColor: '#2563EB' }]}
+            onPress={() => navigation.navigate('ExeatQueue')}
+          >
+            <Text style={styles.navActionTitle}>🌙 Night Exeat Approvals</Text>
+            <Text style={styles.navActionDesc}>
+              Single-tap & batch approval for student overnight leave
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.navActionCard, { borderLeftColor: '#059669' }]}
+            onPress={() => navigation.navigate('NoticeboardBroadcast')}
+          >
+            <Text style={styles.navActionTitle}>📢 Hostel Noticeboard Broadcasts</Text>
+            <Text style={styles.navActionDesc}>
+              Publish, pin, and archive official hall announcements
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.navActionCard, { borderLeftColor: '#BE123C' }]}
+            onPress={() => navigation.navigate('DisciplinaryFlags')}
+          >
+            <Text style={styles.navActionTitle}>⚖️ Disciplinary Flags & Blacklist</Text>
+            <Text style={styles.navActionDesc}>
+              Manage student sanctions, suspensions, and gate restrictions
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.navActionCard, { borderLeftColor: '#475569' }]}
+            onPress={() => navigation.navigate('DatabaseSchema')}
+          >
+            <Text style={styles.navActionTitle}>🗄️ Database Schema & Seed Manager</Text>
+            <Text style={styles.navActionDesc}>
+              Verify 22-table integrity, seed UNILAG/CMUL hostels & inspect row metrics
+            </Text>
+          </TouchableOpacity>
+        </View>
 
         <TouchableOpacity style={styles.refreshBtn} onPress={() => loadMetrics(true)}>
           <Text style={styles.refreshBtnText}>Refresh Live Metrics</Text>
@@ -141,7 +232,7 @@ const WardenDashboardScreen: React.FC = () => {
 
 /**
  * WardenNavigator Component.
- * Isolated navigation stack for Hall Wardens enforcing strict Role-Based Access Control.
+ * Isolated navigation stack for Hall Wardens and Admins enforcing strict Role-Based Access Control.
  */
 export const WardenNavigator: React.FC = () => {
   return (
@@ -156,6 +247,31 @@ export const WardenNavigator: React.FC = () => {
         name="WardenDashboard"
         component={WardenDashboardScreen}
         options={{ title: 'Warden Executive Portal' }}
+      />
+      <Stack.Screen
+        name="ApprovalQueue"
+        component={WardenClearanceQueueScreen}
+        options={{ title: 'Clearance Review Queue' }}
+      />
+      <Stack.Screen
+        name="ExeatQueue"
+        component={ExeatScreen}
+        options={{ title: 'Night Exeat Review Queue' }}
+      />
+      <Stack.Screen
+        name="NoticeboardBroadcast"
+        component={NoticeboardBroadcastScreen}
+        options={{ title: 'Hostel Noticeboard Broadcasts' }}
+      />
+      <Stack.Screen
+        name="DisciplinaryFlags"
+        component={DisciplinaryFlagsScreen}
+        options={{ title: 'Disciplinary Governance' }}
+      />
+      <Stack.Screen
+        name="DatabaseSchema"
+        component={DatabaseSchemaScreen}
+        options={{ title: 'Database Schema & Health' }}
       />
     </Stack.Navigator>
   );
@@ -184,12 +300,20 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   errorText: { color: '#991B1B', fontSize: 12, fontWeight: '600' },
+  sosBanner: {
+    backgroundColor: '#991B1B',
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: 14,
+  },
+  sosTitle: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
+  sosSubtitle: { color: '#FEE2E2', fontSize: 12, marginTop: 4 },
   centeredBox: { paddingVertical: 40, alignItems: 'center', gap: 10 },
   mutedText: { fontSize: 12, color: '#64748B' },
-  cardsContainer: { gap: 14, marginBottom: 18 },
+  cardsContainer: { gap: 12, marginBottom: 20 },
   metricCard: {
     backgroundColor: '#FFFFFF',
-    padding: 18,
+    padding: 16,
     borderRadius: 16,
     borderWidth: 1,
     borderColor: '#E2E8F0',
@@ -201,8 +325,26 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
     marginBottom: 6,
   },
-  metricValue: { fontSize: 28, fontWeight: '800' },
+  metricValue: { fontSize: 26, fontWeight: '800' },
   metricDetail: { fontSize: 12, color: '#64748B', marginTop: 6, lineHeight: 17 },
+  sectionHeading: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#64748B',
+    letterSpacing: 0.8,
+    marginBottom: 10,
+  },
+  actionsGrid: { gap: 10, marginBottom: 18 },
+  navActionCard: {
+    backgroundColor: '#FFFFFF',
+    padding: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderLeftWidth: 4,
+  },
+  navActionTitle: { fontSize: 14, fontWeight: '700', color: '#0F172A' },
+  navActionDesc: { fontSize: 12, color: '#64748B', marginTop: 3 },
   refreshBtn: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,

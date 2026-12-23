@@ -9,7 +9,7 @@ export type AuthStackParamList = {
 
 /**
  * Parameter list interface for Student Navigation Stack and Tabs.
- * Routes between Login → Eligibility → Balloting → Clearance → Payment → GatePass → Maintenance.
+ * Routes between Eligibility → Balloting → Clearance → Payment → GatePass → Maintenance → NightExeat → Roommate → EmergencySOS.
  */
 export type StudentTabParamList = {
   Eligibility: undefined;
@@ -20,6 +20,9 @@ export type StudentTabParamList = {
   Payment: undefined;
   GatePass: undefined;
   Maintenance: undefined;
+  NightExeat: undefined;
+  Roommate: undefined;
+  EmergencySOS: undefined;
 };
 
 /**
@@ -32,12 +35,15 @@ export type PorterStackParamList = {
 };
 
 /**
- * Parameter list interface for Hall Warden / Student Affairs Navigation.
+ * Parameter list interface for Hall Warden / Student Affairs / System Admin Navigation.
  */
 export type WardenStackParamList = {
   WardenDashboard: undefined;
   ApprovalQueue: undefined;
+  ExeatQueue: undefined;
   DisciplinaryFlags: undefined;
+  NoticeboardBroadcast: undefined;
+  DatabaseSchema: undefined;
 };
 
 /**

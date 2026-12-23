@@ -1,7 +1,7 @@
 import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { Text, TouchableOpacity } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity } from 'react-native';
 import { StudentTabParamList } from './types';
 import { EligibilityScreen } from '../screens/EligibilityScreen';
 import { BallotingSelectorScreen } from '../screens/BallotingSelectorScreen';
@@ -11,6 +11,9 @@ import { ClearanceScreen } from '../screens/ClearanceScreen';
 import { PaymentHoldScreen } from '../screens/PaymentHoldScreen';
 import { StudentGatePassScreen } from '../screens/StudentGatePassScreen';
 import { StudentMaintenanceScreen } from '../screens/StudentMaintenanceScreen';
+import { ExeatScreen } from '../screens/ExeatScreen';
+import { RoommateScreen } from '../screens/RoommateScreen';
+import { EmergencySOSScreen } from '../screens/EmergencySOSScreen';
 import { useAuthStore } from '../store/useAuthStore';
 
 const Tab = createBottomTabNavigator<StudentTabParamList>();
@@ -32,9 +35,8 @@ const BallotingStackNavigator: React.FC = () => {
 /**
  * StudentNavigator Component.
  * Implements isolated navigation tab/stack tree for UNILAG Student role.
- * Guides student through the sequential accommodation workflow:
- * Eligibility → Balloting → Clearance → Payment → GatePass → Maintenance.
- * Provides clear labels, high-contrast badges, and sign-out controls for non-technical users.
+ * Guides student through the full accommodation lifecycle:
+ * Eligibility → Balloting → Clearance → Payment → GatePass → Maintenance → Night Exeat → Roommates → Panic SOS.
  */
 export const StudentNavigator: React.FC = () => {
   const { logoutUser } = useAuthStore();
@@ -56,19 +58,16 @@ export const StudentNavigator: React.FC = () => {
           backgroundColor: '#FFFFFF',
           borderTopColor: '#E2E8F0',
           height: 64,
-          paddingBottom: 10,
-          paddingTop: 8,
+          paddingBottom: 8,
+          paddingTop: 6,
         },
         tabBarLabelStyle: {
-          fontSize: 11,
+          fontSize: 10,
           fontWeight: '600',
         },
         headerRight: () => (
-          <TouchableOpacity
-            onPress={logoutUser}
-            className="mr-4 bg-red-800 px-3 py-1.5 rounded-lg active:opacity-80"
-          >
-            <Text className="text-white text-xs font-bold">Sign Out</Text>
+          <TouchableOpacity onPress={logoutUser} style={styles.signOutBtn}>
+            <Text style={styles.signOutText}>Sign Out</Text>
           </TouchableOpacity>
         ),
       }}
@@ -79,7 +78,7 @@ export const StudentNavigator: React.FC = () => {
         options={{
           title: 'Eligibility',
           tabBarLabel: 'Eligibility',
-          tabBarIcon: ({ color }: { color: string }) => <Text style={{ color, fontSize: 16 }}>📋</Text>,
+          tabBarIcon: ({ color }: { color: string }) => <Text style={{ color, fontSize: 15 }}>📋</Text>,
         }}
       />
       <Tab.Screen
@@ -87,8 +86,8 @@ export const StudentNavigator: React.FC = () => {
         component={BallotingStackNavigator}
         options={{
           title: 'Hostel Balloting',
-          tabBarLabel: 'Balloting',
-          tabBarIcon: ({ color }: { color: string }) => <Text style={{ color, fontSize: 16 }}>🎟️</Text>,
+          tabBarLabel: 'Ballot',
+          tabBarIcon: ({ color }: { color: string }) => <Text style={{ color, fontSize: 15 }}>🎟️</Text>,
         }}
       />
       <Tab.Screen
@@ -97,7 +96,7 @@ export const StudentNavigator: React.FC = () => {
         options={{
           title: 'Digital Clearance',
           tabBarLabel: 'Clearance',
-          tabBarIcon: ({ color }: { color: string }) => <Text style={{ color, fontSize: 16 }}>📄</Text>,
+          tabBarIcon: ({ color }: { color: string }) => <Text style={{ color, fontSize: 15 }}>📄</Text>,
         }}
       />
       <Tab.Screen
@@ -106,7 +105,7 @@ export const StudentNavigator: React.FC = () => {
         options={{
           title: 'Fee Payment',
           tabBarLabel: 'Payment',
-          tabBarIcon: ({ color }: { color: string }) => <Text style={{ color, fontSize: 16 }}>💳</Text>,
+          tabBarIcon: ({ color }: { color: string }) => <Text style={{ color, fontSize: 15 }}>💳</Text>,
         }}
       />
       <Tab.Screen
@@ -114,19 +113,61 @@ export const StudentNavigator: React.FC = () => {
         component={StudentGatePassScreen}
         options={{
           title: 'Gate Pass',
-          tabBarLabel: 'Gate Pass',
-          tabBarIcon: ({ color }: { color: string }) => <Text style={{ color, fontSize: 16 }}>📲</Text>,
+          tabBarLabel: 'Pass',
+          tabBarIcon: ({ color }: { color: string }) => <Text style={{ color, fontSize: 15 }}>📲</Text>,
         }}
       />
       <Tab.Screen
         name="Maintenance"
         component={StudentMaintenanceScreen}
         options={{
-          title: 'Repairs',
+          title: 'Facility Repairs',
           tabBarLabel: 'Repairs',
-          tabBarIcon: ({ color }: { color: string }) => <Text style={{ color, fontSize: 16 }}>🔧</Text>,
+          tabBarIcon: ({ color }: { color: string }) => <Text style={{ color, fontSize: 15 }}>🔧</Text>,
+        }}
+      />
+      <Tab.Screen
+        name="NightExeat"
+        component={ExeatScreen}
+        options={{
+          title: 'Night Exeat',
+          tabBarLabel: 'Exeat',
+          tabBarIcon: ({ color }: { color: string }) => <Text style={{ color, fontSize: 15 }}>🌙</Text>,
+        }}
+      />
+      <Tab.Screen
+        name="Roommate"
+        component={RoommateScreen}
+        options={{
+          title: 'Roommate & Bed Swap',
+          tabBarLabel: 'Roommate',
+          tabBarIcon: ({ color }: { color: string }) => <Text style={{ color, fontSize: 15 }}>🤝</Text>,
+        }}
+      />
+      <Tab.Screen
+        name="EmergencySOS"
+        component={EmergencySOSScreen}
+        options={{
+          title: 'Emergency Panic SOS',
+          tabBarLabel: 'SOS',
+          tabBarIcon: ({ color }: { color: string }) => <Text style={{ color, fontSize: 15 }}>🚨</Text>,
         }}
       />
     </Tab.Navigator>
   );
 };
+
+const styles = StyleSheet.create({
+  signOutBtn: {
+    marginRight: 16,
+    backgroundColor: '#991B1B',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  signOutText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+});

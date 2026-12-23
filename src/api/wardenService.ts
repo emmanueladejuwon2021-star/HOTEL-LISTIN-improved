@@ -1,5 +1,7 @@
 import { AuthService } from './authService';
 import { initMaintenanceTables } from './maintenanceService';
+import { ExeatService } from './exeatService';
+import { EmergencyService } from './emergencyService';
 import { createClient } from '@libsql/client';
 
 /**
@@ -12,6 +14,8 @@ export interface WardenDashboardMetrics {
   activeHolds: number;
   occupancyPercentage: number;
   pendingClearances: number;
+  pendingExeatRequests: number;
+  activeEmergencyAlerts: number;
   openMaintenanceTickets: number;
   emergencyMaintenanceTickets: number;
 }
@@ -28,6 +32,8 @@ export const getWardenDashboardMetrics = async (): Promise<WardenDashboardMetric
   let allocatedBeds = 0;
   let activeHolds = 0;
   let pendingClearances = 0;
+  let pendingExeatRequests = 0;
+  let activeEmergencyAlerts = 0;
 
   try {
     const bedRes = await mainClient.execute({
@@ -59,6 +65,36 @@ export const getWardenDashboardMetrics = async (): Promise<WardenDashboardMetric
     }
   } catch {
     // student_profiles table empty or unavailable
+  }
+
+  try {
+    await ExeatService.initializeSchema();
+    const exeatRes = await mainClient.execute({
+      sql: `SELECT COUNT(*) as pending_exeats
+            FROM exeat_requests
+            WHERE warden_approval_status = 'PENDING'`,
+      args: [],
+    });
+    if (exeatRes.rows.length > 0) {
+      pendingExeatRequests = Number(exeatRes.rows[0].pending_exeats || 0);
+    }
+  } catch {
+    // exeat_requests unavailable
+  }
+
+  try {
+    await EmergencyService.initializeSchema();
+    const sosRes = await mainClient.execute({
+      sql: `SELECT COUNT(*) as active_sos
+            FROM emergency_alerts
+            WHERE status IN ('ACTIVE', 'RESPONDED')`,
+      args: [],
+    });
+    if (sosRes.rows.length > 0) {
+      activeEmergencyAlerts = Number(sosRes.rows[0].active_sos || 0);
+    }
+  } catch {
+    // emergency_alerts unavailable
   }
 
   let openMaintenanceTickets = 0;
@@ -96,6 +132,8 @@ export const getWardenDashboardMetrics = async (): Promise<WardenDashboardMetric
     activeHolds,
     occupancyPercentage,
     pendingClearances,
+    pendingExeatRequests,
+    activeEmergencyAlerts,
     openMaintenanceTickets,
     emergencyMaintenanceTickets,
   };

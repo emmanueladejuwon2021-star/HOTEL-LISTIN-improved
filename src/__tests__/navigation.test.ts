@@ -10,6 +10,9 @@ jest.mock('react-native', () => ({
   ScrollView: 'ScrollView',
   TextInput: 'TextInput',
   Modal: 'Modal',
+  Alert: { alert: jest.fn() },
+  Linking: { openURL: jest.fn() },
+  RefreshControl: 'RefreshControl',
   StyleSheet: { create: (styles: any) => styles }
 }));
 
